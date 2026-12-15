@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -8,9 +7,7 @@
 <title>J.A.R.V.I.S.</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -47,20 +44,16 @@ header {
   justify-content: center;
   font-size: 75px;
   color: #19cfff;
-  box-shadow:
-    0 0 20px #087eae,
-    0 0 55px #087eae;
+  box-shadow: 0 0 20px #087eae, 0 0 55px #087eae;
   animation: pulse 2.5s infinite;
 }
 
 @keyframes pulse {
   0%, 100% {
-    box-shadow: 0 0 15px #087eae,
-                0 0 35px #087eae;
+    box-shadow: 0 0 15px #087eae, 0 0 35px #087eae;
   }
   50% {
-    box-shadow: 0 0 30px #19cfff,
-                0 0 75px #087eae;
+    box-shadow: 0 0 30px #19cfff, 0 0 75px #087eae;
   }
 }
 
@@ -75,11 +68,22 @@ h1 {
   margin-bottom: 35px;
 }
 
+.memory-status {
+  display: inline-block;
+  color: #00e6a0;
+  background: #0b2630;
+  border: 1px solid #087eae;
+  padding: 9px 15px;
+  border-radius: 20px;
+  font-size: 12px;
+  margin-bottom: 15px;
+}
+
 .chat {
   margin: 20px;
   padding: 20px;
   min-height: 150px;
-  max-height: 280px;
+  max-height: 320px;
   overflow-y: auto;
   text-align: left;
   background: #0b1729;
@@ -95,15 +99,8 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.user {
-  background: #102a43;
-  color: #dffaff;
-}
-
-.jarvis {
-  background: #101d30;
-  color: #19cfff;
-}
+.user { background: #102a43; color: #dffaff; }
+.jarvis { background: #101d30; color: #19cfff; }
 
 .controls {
   display: flex;
@@ -134,14 +131,8 @@ button {
   cursor: pointer;
 }
 
-button:active {
-  background: #19cfff;
-}
-
-#mic {
-  min-width: 54px;
-  font-size: 20px;
-}
+button:active { background: #19cfff; }
+#mic { min-width: 54px; font-size: 20px; }
 
 footer {
   padding: 25px;
@@ -150,18 +141,9 @@ footer {
 }
 
 @media (max-width: 380px) {
-  .core {
-    width: 155px;
-    height: 155px;
-  }
-
-  header {
-    font-size: 23px;
-  }
-
-  button {
-    padding: 11px;
-  }
+  .core { width: 155px; height: 155px; }
+  header { font-size: 23px; }
+  button { padding: 11px; }
 }
 </style>
 </head>
@@ -182,49 +164,301 @@ footer {
 Seu assistente pessoal está pronto.
 </p>
 
-<div class="chat" id="chat">
-  <div class="message jarvis">
-    <strong>J.A.R.V.I.S.:</strong><br>
-    Olá! Como posso ajudar hoje?
-  </div>
+<div class="memory-status" id="memoryStatus">
+🧠 MEMÓRIA ATIVA
 </div>
+
+<div class="chat" id="chat"></div>
 
 <div class="controls">
 
-  <input
-    type="text"
-    id="message"
-    placeholder="Digite um comando..."
-    autocomplete="off"
-  >
+<input
+  type="text"
+  id="message"
+  placeholder="Digite um comando..."
+  autocomplete="off"
+>
 
-  <button onclick="sendMessage()">ENVIAR</button>
+<button onclick="sendMessage()">ENVIAR</button>
 
-  <button id="mic" onclick="startListening()">
-    🎙️
-  </button>
+<button id="mic" onclick="startListening()">🎙️</button>
 
 </div>
 
 <footer>
-J.A.R.V.I.S. — VERSÃO 0.2<br>
-Sempre evoluindo com você.
+J.A.R.V.I.S. — VERSÃO 0.3<br>
+SISTEMA DE MEMÓRIA INTEGRADO
 </footer>
 
 <script>
 
-// VARIÁVEIS DO RECONHECIMENTO
+// =================================
+// 1. SISTEMA DE MEMÓRIA
+// =================================
 
-let recognition = null;
-let isListening = false;
+const MEMORY_KEY = "jarvis_memory_v1";
+const HISTORY_KEY = "jarvis_history_v1";
 
-// VOZ DO JARVIS
+let memories = loadMemory();
+let history = loadHistory();
+
+function loadMemory() {
+  try {
+    const data = JSON.parse(localStorage.getItem(MEMORY_KEY));
+    return data && typeof data === "object" && !Array.isArray(data)
+      ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadHistory() {
+  try {
+    const data = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMemory() {
+  try {
+    localStorage.setItem(MEMORY_KEY, JSON.stringify(memories));
+    updateMemoryStatus();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function saveHistory() {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  } catch (error) {
+    console.error("Erro ao salvar histórico:", error);
+  }
+}
+
+function updateMemoryStatus() {
+  const count = Object.keys(memories).length;
+
+  document.getElementById("memoryStatus").textContent =
+    "🧠 MEMÓRIA ATIVA • " + count + " INFORMAÇÕES";
+}
+
+// =================================
+// 2. HISTÓRICO DE CONVERSAS
+// =================================
+
+function addMessage(text, type, save = true) {
+
+  const chat = document.getElementById("chat");
+  const message = document.createElement("div");
+
+  message.className = "message " + type;
+  message.textContent = text;
+
+  chat.appendChild(message);
+  chat.scrollTop = chat.scrollHeight;
+
+  if (save) {
+    history.push({ text, type });
+
+    // Mantém somente as últimas 100 mensagens.
+    history = history.slice(-100);
+
+    saveHistory();
+  }
+}
+
+function restoreHistory() {
+
+  const chat = document.getElementById("chat");
+
+  chat.innerHTML = "";
+
+  if (history.length === 0) {
+    addMessage(
+      "J.A.R.V.I.S.: Olá! Como posso ajudar hoje?",
+      "jarvis",
+      false
+    );
+    return;
+  }
+
+  history.forEach(item => {
+    addMessage(item.text, item.type, false);
+  });
+
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// =================================
+// 3. FUNÇÕES DA MEMÓRIA
+// =================================
+
+function remember(key, value) {
+
+  if (!key || !value) return false;
+
+  memories[key] = value;
+
+  return saveMemory();
+}
+
+function forget(key) {
+
+  if (key === "tudo") {
+    memories = {};
+    history = [];
+
+    localStorage.removeItem(HISTORY_KEY);
+
+    return saveMemory();
+  }
+
+  if (memories[key] === undefined) {
+    return false;
+  }
+
+  delete memories[key];
+
+  return saveMemory();
+}
+
+function getMemories() {
+
+  const keys = Object.keys(memories);
+
+  if (keys.length === 0) {
+    return "Minha memória ainda está vazia. Você pode me ensinar informações dizendo: lembre que...";
+  }
+
+  let response = "Estas são as informações que tenho armazenadas:\n";
+
+  keys.forEach(key => {
+    response += "\n• " + key + ": " + memories[key];
+  });
+
+  return response;
+}
+
+// =================================
+// 4. INTELIGÊNCIA DA MEMÓRIA
+// =================================
+
+function memoryResponse(message) {
+
+  const text = message.trim();
+  const lower = text.toLowerCase();
+
+  // Salvar nome
+  const nameMatch = text.match(
+    /(?:meu nome é|me chamo)\s+(.+)/i
+  );
+
+  if (nameMatch) {
+    const name = nameMatch[1].trim().replace(/[.!?]+$/, "");
+
+    if (name.length > 0 && name.length <= 60) {
+      if (!remember("nome", name)) {
+        return "Não consegui salvar essa informação. Verifique o armazenamento do navegador.";
+      }
+
+      return "Entendido! Vou lembrar que seu nome é " + name + ".";
+    }
+  }
+
+  // Consultar nome
+  if (
+    lower.includes("qual meu nome") ||
+    lower.includes("qual é meu nome")
+  ) {
+    return memories.nome
+      ? "Seu nome é " + memories.nome + ". Eu me lembro!"
+      : "Você ainda não me informou seu nome.";
+  }
+
+  // Salvar informações com a expressão "lembre que"
+  const rememberMatch = text.match(
+    /(?:lembre(?:-se)? que|memorize que|guarde que)\s+(.+)/i
+  );
+
+  if (rememberMatch) {
+
+    const fact = rememberMatch[1].trim();
+
+    if (fact.length > 300) {
+      return "Essa informação é muito longa. Tente resumir.";
+    }
+
+    const key = "informação_" + Date.now();
+
+    if (!remember(key, fact)) {
+      return "Não consegui salvar. O armazenamento pode estar cheio.";
+    }
+
+    return "Informação armazenada com sucesso. Vou conseguir consultá-la novamente!";
+  }
+
+  // Consultar memória
+  if (
+    lower.includes("o que você lembra") ||
+    lower.includes("o que voce lembra") ||
+    lower.includes("o que sabe sobre mim") ||
+    lower.includes("minha memória") ||
+    lower.includes("minha memoria")
+  ) {
+    return getMemories();
+  }
+
+  // Esquecer tudo
+  if (
+    lower === "esqueça tudo" ||
+    lower === "esqueca tudo" ||
+    lower === "apague toda a memória" ||
+    lower === "apague toda a memoria"
+  ) {
+    forget("tudo");
+    return "Memória e histórico apagados com sucesso.";
+  }
+
+  // Esquecer nome
+  if (
+    lower.includes("esqueça meu nome") ||
+    lower.includes("esqueca meu nome")
+  ) {
+    return forget("nome")
+      ? "Seu nome foi removido da minha memória."
+      : "Não encontrei seu nome armazenado.";
+  }
+
+  // Consultar informações específicas
+  if (
+    lower.includes("qual é meu") ||
+    lower.includes("qual meu") ||
+    lower.includes("o que eu gosto")
+  ) {
+
+    for (const key of Object.keys(memories)) {
+
+      if (lower.includes(key.toLowerCase())) {
+        return "O que tenho registrado sobre " +
+          key + " é: " + memories[key];
+      }
+    }
+  }
+
+  return null;
+}
+
+// =================================
+// 5. VOZ DO JARVIS
+// =================================
 
 function speak(text) {
 
-  if (!("speechSynthesis" in window)) {
-    return;
-  }
+  if (!("speechSynthesis" in window)) return;
 
   speechSynthesis.cancel();
 
@@ -240,14 +474,17 @@ function speak(text) {
     v.lang.toLowerCase() === "pt-br"
   );
 
-  if (voice) {
-    speech.voice = voice;
-  }
+  if (voice) speech.voice = voice;
 
   speechSynthesis.speak(speech);
 }
 
-// RECONHECIMENTO DE VOZ
+// =================================
+// 6. RECONHECIMENTO DE VOZ
+// =================================
+
+let recognition = null;
+let isListening = false;
 
 function startListening() {
 
@@ -260,19 +497,17 @@ function startListening() {
 
   if (!window.isSecureContext) {
     status.textContent = "● CONEXÃO NÃO SEGURA";
-    alert("Abra o JARVIS por uma página HTTPS.");
+    alert("Abra o JARVIS por HTTPS.");
     return;
   }
 
   if (!SpeechRecognition) {
     status.textContent = "● VOZ INDISPONÍVEL";
-    alert("O Chrome não disponibilizou o reconhecimento de voz.");
+    alert("Reconhecimento de voz indisponível.");
     return;
   }
 
-  if (isListening) {
-    return;
-  }
+  if (isListening) return;
 
   recognition = new SpeechRecognition();
 
@@ -291,9 +526,11 @@ function startListening() {
 
     let transcript = "";
 
-    for (let i = event.resultIndex;
-         i < event.results.length; i++) {
-
+    for (
+      let i = event.resultIndex;
+      i < event.results.length;
+      i++
+    ) {
       transcript += event.results[i][0].transcript;
     }
 
@@ -314,9 +551,9 @@ function startListening() {
     } else if (event.error === "no-speech") {
       alert("Não detectei sua fala. Tente novamente.");
     } else if (event.error === "network") {
-      alert("Falha de conexão no serviço de reconhecimento.");
+      alert("Falha de conexão no reconhecimento.");
     } else {
-      alert("Erro no reconhecimento: " + event.error);
+      alert("Erro: " + event.error);
     }
   };
 
@@ -335,31 +572,29 @@ function startListening() {
   }
 }
 
-// HISTÓRICO DE CONVERSA
-
-function addMessage(text, type) {
-
-  const chat = document.getElementById("chat");
-
-  const message = document.createElement("div");
-
-  message.className = "message " + type;
-
-  message.textContent = text;
-
-  chat.appendChild(message);
-
-  chat.scrollTop = chat.scrollHeight;
-}
-
-// PERSONALIDADE DO JARVIS
+// =================================
+// 7. PERSONALIDADE DO JARVIS
+// =================================
 
 function getResponse(message) {
 
   const text = message.toLowerCase();
 
+  // Primeiro verifica a memória.
+  const memoryAnswer = memoryResponse(message);
+
+  if (memoryAnswer !== null) {
+    return memoryAnswer;
+  }
+
   if (/bom dia|boa tarde|boa noite|olá|oi/.test(text)) {
-    return "Olá! É um prazer conversar com você. Estou operacional.";
+
+    const name = memories.nome
+      ? " " + memories.nome
+      : "";
+
+    return "Olá" + name +
+      "! É um prazer conversar com você. Estou operacional.";
   }
 
   if (text.includes("seu nome")) {
@@ -383,13 +618,15 @@ function getResponse(message) {
   }
 
   if (text.includes("ajuda")) {
-    return "Posso responder algumas perguntas básicas. Minha inteligência ainda está em desenvolvimento.";
+    return "Posso conversar, armazenar informações e recuperar dados da minha memória. Experimente dizer: lembre que gosto de tecnologia.";
   }
 
   return "Comando recebido. Ainda estou aprendendo a executar essa tarefa. Minha inteligência artificial completa será integrada futuramente.";
 }
 
-// ENVIO DE MENSAGENS
+// =================================
+// 8. ENVIO DE MENSAGENS
+// =================================
 
 function sendMessage() {
 
@@ -410,7 +647,9 @@ function sendMessage() {
   speak(answer);
 }
 
-// ENVIAR COM ENTER
+// =================================
+// 9. ENTER PARA ENVIAR
+// =================================
 
 document.getElementById("message")
   .addEventListener("keydown", function(event) {
@@ -421,8 +660,17 @@ document.getElementById("message")
 
   });
 
+// =================================
+// 10. INICIALIZAÇÃO
+// =================================
+
+restoreHistory();
+updateMemoryStatus();
+
+console.log("J.A.R.V.I.S. iniciado.");
+console.log("Sistema de memória operacional.");
+
 </script>
 
 </body>
-  </html>
-  
+</html>
